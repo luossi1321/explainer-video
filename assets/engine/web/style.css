@@ -1,0 +1,66 @@
+/* 设计规范。配色由 agent 按主题、观众和风格自行决定，不限深色或浅色，也不限色相。
+   唯一的要求：镜头只使用这里的变量，每个概念固定一种颜色，全片不挪作他用。
+   下面只是能让引擎跑起来的占位值，请整体替换；变量也可以增删、改名。 */
+:root {
+  --bg: #101010;          /* 底色 */
+  --ink: #f0f0f0;         /* 主文字 */
+  --ink-2: #b0b0b0;       /* 次文字 */
+  --ink-3: #707070;       /* 注释 */
+  --hair: rgba(255, 255, 255, .15);   /* 细线、网格 */
+  --panel: #1c1c1c;       /* 面板、容器 */
+  --accent-1: #d0d0d0;    /* 概念 1：由项目定义 */
+  --accent-2: #a0a0a0;    /* 概念 2：由项目定义 */
+  --accent-3: #e0e0e0;    /* 概念 3：由项目定义 */
+  --ambient: rgba(255, 255, 255, .06);  /* 环境光；不需要时设为 transparent */
+  --vignette: rgba(0, 0, 0, .45);       /* 暗角；不需要时设为 transparent */
+  --scrim: rgba(0, 0, 0, .7);           /* 字幕下方渐暗带；浅色主题可改成浅色或 transparent */
+  --caption-shadow: rgba(0, 0, 0, .9);  /* 字幕阴影，保证字幕在任何画面上可读 */
+  /* 字体同样由项目决定：按影片语言把对应字体放在最前面。
+     下面的顺序兼顾拉丁字母与中日韩文字，缺字时浏览器会自动回退。 */
+  --font: 'Inter', 'Helvetica Neue', 'PingFang SC', 'Hiragino Sans', 'Noto Sans CJK SC', 'Noto Sans', sans-serif;
+  --num: 'SF Pro Display', 'Inter', 'Helvetica Neue', sans-serif;
+  /* 画布尺寸由 capture.py 按 config.json 注入；这里是直接用浏览器打开时的后备值 */
+  --W: 1920px;
+  --H: 1080px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: var(--W); height: var(--H); overflow: hidden; background: var(--bg); }
+body { font-family: var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+#stage { position: absolute; inset: 0; overflow: hidden; }
+/* 环境光 + 暗角（颜色取自变量） */
+#ground {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(120% 90% at 50% 0%, var(--ambient), transparent 60%),
+    radial-gradient(140% 120% at 50% 50%, transparent 55%, var(--vignette) 100%),
+    var(--bg);
+}
+.scene { position: absolute; inset: 0; display: none; }
+.layer { position: absolute; inset: 0; }
+.abs { position: absolute; }
+svg.full { position: absolute; inset: 0; width: var(--W); height: var(--H); overflow: visible; }
+
+/* 默认字号档位（按 1080 高设计），可按项目增删；建议档位少而固定 */
+.t-hero { font-family: var(--num); font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.t-title { font-size: 64px; font-weight: 600; letter-spacing: .02em; }
+.t-label { font-size: 34px; font-weight: 500; letter-spacing: .03em; }
+.t-note { font-size: 26px; font-weight: 400; color: var(--ink-3); letter-spacing: .06em; }
+.t-num { font-family: var(--num); font-variant-numeric: tabular-nums; }
+
+/* 字幕：位置和字号按画布比例计算，横屏、竖屏、方形都适用。
+   字幕区上沿 = config.caption_y（默认画布高度的 83.5%），画面内容不要放进去。 */
+#caption {
+  position: absolute; text-align: center;
+  left: calc(var(--W) * .083); right: calc(var(--W) * .083); bottom: calc(var(--H) * .069);
+  font-size: calc(min(var(--W), var(--H)) * .041); font-weight: 500; letter-spacing: .04em; line-height: 1.35;
+  text-shadow: 0 2px 18px var(--caption-shadow), 0 0 3px var(--caption-shadow);
+  text-wrap: balance;
+}
+#scrim {
+  position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--H) * .24);
+  background: linear-gradient(to bottom, transparent, var(--scrim));
+  pointer-events: none;
+}
+#grain { position: absolute; inset: -64px; opacity: .055; mix-blend-mode: overlay; pointer-events: none; }

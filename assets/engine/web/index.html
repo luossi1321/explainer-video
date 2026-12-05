@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>film</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage"><div id="ground"></div></div>
+<div id="grain"></div>
+<div id="scrim"></div>
+<div id="caption"></div>
+<!-- 加载顺序固定：timeline（含 CONFIG）→ lib → main → shared → 各镜头 -->
+<script src="timeline.js"></script>
+<script src="lib.js"></script>
+<script src="main.js"></script>
+<script src="shared.js"></script>
+<!-- SCENES:BEGIN（由 capture.py 按 scenes/ 目录自动生成，勿手改） -->
+<!-- SCENES:END -->
+</body>
+</html>

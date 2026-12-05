@@ -1,0 +1,13 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "lang": "zh-CN",
+  "captions": "burn",
+  "caption_y": null,
+  "safe": null,
+  "grain": true,
+  "scrim": true,
+  "background": "opaque",
+  "output": { "codec": "libx264", "pix_fmt": "yuv420p", "crf": 15, "preset": "medium", "extra": [] }
+}

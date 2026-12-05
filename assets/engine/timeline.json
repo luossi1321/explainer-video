@@ -1,0 +1,13 @@
+[
+  {
+    "id": "S01",
+    "number": 1,
+    "start": 0.0,
+    "duration": 3.0,
+    "end": 3.0,
+    "frames": 90,
+    "clips": [
+      { "id": "S01_01", "subtitle": "这是一个示例字幕。", "local_start": 0.4, "local_end": 2.6 }
+    ]
+  }
+]
