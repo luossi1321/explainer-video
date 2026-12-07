@@ -4,7 +4,7 @@ An agent skill for making **code-generated animated videos**: explainers, proces
 
 It works with any coding agent that can read a `SKILL.md` and run shell commands, such as Claude Code, Codex and Grok, and it ships with a ready-to-copy render engine.
 
-> The skill's instructions and reference docs are written in Simplified Chinese. The engine code is language-neutral, and films can be in any language.
+> This `en` branch is the all-English edition: the instructions, reference docs and engine comments are in English, and the engine defaults to `lang: "en"`. The `main` branch keeps the Simplified Chinese edition. Films can be in any language.
 
 ## Why this approach
 
@@ -41,8 +41,8 @@ explainer-video/
 Clone the repository into your agent's skills directory:
 
 ```sh
-git clone https://github.com/luossi1321/explainer-video ~/.claude/skills/explainer-video   # Claude Code
-git clone https://github.com/luossi1321/explainer-video ~/.agents/skills/explainer-video   # Codex and other agents that read ~/.agents/skills
+git clone -b en https://github.com/luossi1321/explainer-video ~/.claude/skills/explainer-video   # Claude Code
+git clone -b en https://github.com/luossi1321/explainer-video ~/.agents/skills/explainer-video   # Codex and other agents that read ~/.agents/skills
 ```
 
 Then ask your agent something like *"make an explainer video about how TCP handshakes work"*.

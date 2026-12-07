@@ -1,99 +1,99 @@
 ---
 name: explainer-video
-description: 用代码逐帧生成动画视频：网页（HTML/SVG/CSS/Canvas）按时间绘制每一帧，无头浏览器截图，FFmpeg 编码，脚本自动验收版面、确定性和数值一致性；可选旁白、配乐和字幕。适用于科普讲解、原理/流程演示、数据可视化短片、产品机制演示、片头片尾等 motion graphics；横屏、竖屏、方形、透明背景、任意语言均可。触发词：“做一支讲解/科普/动画视频”“把这个过程做成动画”“code-generated video / motion graphics / explainer / 像 Claude 一样做视频”。Claude、Codex、Grok 通用，附带可直接复制的渲染引擎。
+description: Generate animated videos frame by frame with code. A web page (HTML/SVG/CSS/Canvas) draws each frame as a function of time, a headless browser screenshots it, FFmpeg encodes the result, and scripts automatically verify layout, determinism and numeric consistency. Narration, music and subtitles are optional. Use for science explainers, principle or process walkthroughs, data-visualization shorts, product-mechanism demos, intros and outros and other motion graphics, in landscape, portrait, square or transparent-background formats and in any language. Triggers: "make an explainer / science / animated video", "animate this process", "code-generated video", "motion graphics", "explainer", "make a video the way Claude does". Works with Claude, Codex and Grok, and ships with a ready-to-copy render engine.
 ---
 
-# 代码生成动画视频（explainer-video）
+# Code-generated animated video (explainer-video)
 
-本 skill 让任何能写代码、跑命令的 Agent，都能用 Claude 的做法做出动画视频：不用剪辑软件，每一帧都是写出来的。已验证的成品是一支 127 秒、1080p30 的相机成像科普片，带旁白、字幕和配乐。引擎另外在竖屏、英文、29.97fps、外部图片素材、透明背景 ProRes 输出几种配置下实测通过。
+This skill lets any agent that can write code and run commands make animated videos the way Claude does: no editing software, every frame is written in code. The validated reference production is a 127-second 1080p30 camera-imaging explainer with narration, subtitles and music. The engine has also been tested in portrait, in English, at 29.97 fps, with external image assets and with transparent-background ProRes output.
 
-## 适用范围
-- **适合**：能用矢量图形、图表、文字和图片表达的动画，如原理讲解、流程演示、数据短片、产品机制、片头片尾。
-- **不适合**：真人实拍剪辑、以现成视频素材为主的剪辑、写实 3D 渲染、纯幻灯片（用 html-slides / frontend-slides）。
-- **不得复刻**具体已有作品的角色、美术或镜头，可以借鉴类型和手法。
+## Scope
+- **Good fit**: animation that can be expressed with vector graphics, charts, text and images, such as principle explainers, process walkthroughs, data shorts, product mechanisms, intros and outros.
+- **Poor fit**: live-action editing, edits built mainly from existing video footage, photorealistic 3D rendering, and plain slide decks (use html-slides / frontend-slides).
+- **Do not copy** the characters, art or shots of a specific existing work. Borrowing a genre or technique is fine.
 
-## 必须遵守的核心（方法成立的前提）
+## Core rules (the method depends on them)
 
-1. **每一帧是时间的纯函数**：`render(T)` 不用计时器、CSS 动画/过渡、`Math.random`、`Date.now`；需要随机时用 `K.rng(固定种子)`。这样任何一帧都能单独重渲，两次出片逐字节相同。
-2. **时间轴先行**：镜头时长和字幕（或旁白）的起止时间先定下来，画面和声音都按它对齐。
-3. **画面由数值驱动**：每个镜头导出 `state(t)`，画面从它推出；画面背后的事实，如数量、因果、数值映射，用断言检查。
-4. **版面不冲突**：标注不压在主要图形上、不超出安全区、不进字幕区，由 `check.py` 自动检查。
-5. **概念与颜色一一对应**：用什么颜色由你决定，但一个概念全片只用一种颜色。
-6. **边做边看**：每完成一个镜头，就出关键帧、亲眼看图、跑检查，然后再写下一个。没有通过检查，不说完成。
+1. **Every frame is a pure function of time**: `render(T)` uses no timers, CSS animations or transitions, `Math.random` or `Date.now`. When you need randomness, use `K.rng(fixed seed)`. Any frame can then be re-rendered on its own, and two renders are byte-identical.
+2. **Timeline first**: fix scene durations and subtitle (or narration) start and end times first, and align both picture and sound to them.
+3. **Numbers drive the picture**: every scene exports `state(t)` and the visuals are derived from it. The facts behind the picture, such as counts, cause and effect and value mappings, are checked with assertions.
+4. **No layout conflicts**: labels must not sit on top of key shapes, leave the safe area or enter the subtitle zone. `check.py` checks this automatically.
+5. **One concept, one color**: the palette is your choice, but each concept keeps a single color for the whole film.
+6. **Look as you go**: after each scene, render keyframes, look at them yourself and run the checks before writing the next scene. Nothing is done until the checks pass.
 
-**以上之外的风格全部由你决定**：配色、字体、字号档位、动效风格、颗粒/暗角/渐暗带开不开、叙事结构、音乐风格。`references/method.md` 第 4、5 节给出的是经过验证的默认做法和建议，可以直接采用，也可以按题材另作设计。
+**Everything else about style is your call**: palette, fonts, type scale, motion style, whether to use grain, vignette or a subtitle scrim, narrative structure and music style. Sections 4 and 5 of `references/method.md` give validated defaults and suggestions. Use them as they are or design something else for the topic.
 
-## 工作流程（逐阶段推进，每阶段都有把关）
+## Workflow (stage by stage, each with a gate)
 
-### 阶段 0　环境
-- 需要 Python 3.11 以上，`pip install playwright pillow`，`python -m playwright install chromium`（有系统 Chrome 时会优先使用），以及 FFmpeg。
-- 在受限沙箱中运行时设 `FILM_NO_SANDBOX=1`。找不到 FFmpeg 时设环境变量 `FFMPEG` / `FFPROBE`。
-- **把关**：`ffmpeg -version` 和 `python -c "import playwright"` 都能运行。
+### Stage 0: Environment
+- Requires Python 3.11+, `pip install playwright pillow`, `python -m playwright install chromium` (system Chrome is used first if present), and FFmpeg.
+- In restricted sandboxes, set `FILM_NO_SANDBOX=1`. If FFmpeg cannot be found, set the `FFMPEG` / `FFPROBE` environment variables.
+- **Gate**: `ffmpeg -version` and `python -c "import playwright"` both run.
 
-### 阶段 1　规格（`film/SPEC.md`）
-- 按 `references/project-prompt-template.md` 填写：主题与观众、画幅与帧率、语言与字幕方式、风格方向、镜头列表、素材清单和输出格式。
-- 每个镜头写清：版面分区、动作与时间点、必须出现的文字、`state` 字段、与前后镜头的衔接。
-- 示例见 `references/example-light-to-raw.md`。
-- **把关**：把规格交给用户确认后，再写代码。用户已给出完整规格时，跳过确认。
+### Stage 1: Spec (`film/SPEC.md`)
+- Fill in `references/project-prompt-template.md`: topic and audience, canvas and frame rate, language and subtitle mode, style direction, scene list, asset list and output format.
+- For each scene, state the layout zones, actions and their timing, required text, `state` fields, and how it connects to the previous and next scene.
+- See `references/example-light-to-raw.md` for an example.
+- **Gate**: have the user confirm the spec before writing code. Skip confirmation if the user already supplied a complete spec.
 
-### 阶段 2　搭架子
+### Stage 2: Scaffold
 ```sh
-cp -R <本skill目录>/assets/engine film
-python film/capture.py film sheet out/sheet      # 用示例镜头确认引擎能跑
+cp -R <this skill's directory>/assets/engine film
+python film/capture.py film sheet out/sheet      # confirm the engine runs with the example scene
 ```
-- 编辑 `film/config.json`（画幅、帧率、语言、字幕方式、颗粒、背景、编码，见 method.md 第 2.1 节）和 `film/timeline.json`。
-- 删掉示例镜头，为每个镜头放一个只显示编号的占位镜头，然后运行 `capture.py film video out/draft.mp4`，跑通全片。
-- **把关**：帧数、时长、字幕时间都正确。
+- Edit `film/config.json` (canvas, frame rate, language, subtitle mode, grain, background, encoder; see method.md section 2.1) and `film/timeline.json`.
+- Delete the example scene, add a placeholder scene per shot that only shows its number, then run `capture.py film video out/draft.mp4` to render the whole film end to end.
+- **Gate**: frame count, duration and subtitle timing are all correct.
 
-### 阶段 3　风格与共享数据
-- 在 `web/style.css` 中定义本片的配色、字体和字号档位。引擎自带的灰色只是占位，必须替换。
-- 在 `web/shared.js` 中写跨镜头共用的数据和资产。
-- 外部素材放进 `web/assets/`，在规格中记下来源和许可。
-- **把关**：用 `stills` 出一张图，亲眼确认风格符合规格。
+### Stage 3: Style and shared data
+- Define the film's palette, fonts and type scale in `web/style.css`. The engine's built-in grays are placeholders and must be replaced.
+- Put data and assets shared across scenes in `web/shared.js`.
+- Put external assets in `web/assets/` and record their source and license in the spec.
+- **Gate**: render one image with `stills` and confirm by eye that the style matches the spec.
 
-### 阶段 4　逐个实现镜头（最重要）
-先做最难、约束最多的镜头。每个镜头都走一遍下面的循环：
+### Stage 4: Implement scenes one at a time (the most important stage)
+Start with the hardest, most constrained scene. Run this loop for every scene:
 
-1. 写 `web/scenes/sNN_*.js`，包括 `build`、`render`、`state`。标注用 `K.label`（自动加 `data-label`），主要图形加 `data-obj`。
-2. 在 `project_checks.py` 中补上这个镜头的 `REQUIRED_LABELS` 和断言。
-3. 运行 `python film/capture.py film sheet out/sheet SNN`，输出 25%、55%、90% 三张关键帧，**打开图片亲眼检查**：
-   - 有没有遮挡、截断，标注是否贴近对象；
-   - 交接帧是否与相邻镜头衔接；
-   - 风格是否与规格一致，有没有空洞或孤立的元素。
-4. 运行 `python film/check.py film --quick`，确认 `overlap`、`safe_zone`、`labels` 和断言都通过。
-5. 修到通过，再写下一个镜头。**禁止先把所有镜头写完再第一次渲染。**
+1. Write `web/scenes/sNN_*.js` with `build`, `render` and `state`. Use `K.label` for labels (it adds `data-label` automatically) and add `data-obj` to key shapes.
+2. Add this scene's `REQUIRED_LABELS` and assertions to `project_checks.py`.
+3. Run `python film/capture.py film sheet out/sheet SNN` to render keyframes at 25%, 55% and 90%, and **open the images and look at them**:
+   - Is anything occluded or cut off? Are labels close to their objects?
+   - Do the handoff frames connect to the neighboring scenes?
+   - Does the style match the spec? Are there empty areas or orphaned elements?
+4. Run `python film/check.py film --quick` and confirm that `overlap`, `safe_zone`, `labels` and the assertions pass.
+5. Fix until it passes, then write the next scene. **Never write all scenes before the first render.**
 
-### 阶段 5　（可选）旁白与配乐
-按 `references/audio.md` 制作。有旁白时，时间轴以旁白为准，旁白改动后要回到阶段 2 重新核对时长。
+### Stage 5 (optional): Narration and music
+Follow `references/audio.md`. With narration, the narration drives the timeline. Whenever the narration changes, go back to stage 2 and re-check the durations.
 
-### 阶段 6　出片与验收
+### Stage 6: Final render and verification
 ```sh
-python film/capture.py film video out/final.mp4 [--audio out/mix.wav]   # captions 为 burn 或 srt 时，同时输出 .srt
-python film/check.py film out/final.mp4          # 写入 out/verification.json，失败时退出码为 1
+python film/capture.py film video out/final.mp4 [--audio out/mix.wav]   # also writes .srt when captions is burn or srt
+python film/check.py film out/final.mp4          # writes out/verification.json; exit code 1 on failure
 ```
-- 再看一遍 `out/CONTACT_SHEET.png`，从头到尾播放一次。
-- **把关**：`passed: true`，而且亲眼看过没有问题。
+- Look over `out/CONTACT_SHEET.png` again and play the film once from start to finish.
+- **Gate**: `passed: true`, and you have looked at it yourself with no problems found.
 
-### 阶段 7　汇报
-- 给出 `verification.json` 的结论、成片和拼图的路径；
-- 列出偏离规格的决定、未实现的部分和已知问题；
-- 只给出能核对的证据，不只说“完成”。
+### Stage 7: Report
+- Give the `verification.json` result and the paths to the film and the contact sheet.
+- List decisions that deviate from the spec, anything not implemented and known issues.
+- Give only evidence that can be checked. Never just say "done".
 
-## 文件索引
+## File index
 
-| 路径 | 用途 |
+| Path | Purpose |
 |---|---|
-| `assets/engine/` | 可直接复制的引擎：`capture.py`、`check.py`、`project_checks.py` 模板、`config.json`、`timeline.json`、`web/`（lib/main/style/index 和示例镜头） |
-| `references/method.md` | 详细契约：配置项、镜头接口、检查接口、渲染技术与素材、默认风格、版面规则、检查项、已知坑 |
-| `references/project-prompt-template.md` | 项目规格模板 |
-| `references/example-light-to-raw.md` | 真实项目规格示例 |
-| `references/audio.md` | 旁白适配算法、配乐合成与混音 |
+| `assets/engine/` | Ready-to-copy engine: `capture.py`, `check.py`, the `project_checks.py` template, `config.json`, `timeline.json`, `web/` (lib/main/style/index and an example scene) |
+| `references/method.md` | Detailed contract: config fields, scene interface, check interface, rendering tech and assets, default style, layout rules, checks, known pitfalls |
+| `references/project-prompt-template.md` | Project spec template |
+| `references/example-light-to-raw.md` | A real project spec |
+| `references/audio.md` | Narration fitting, synthesized music and mixing |
 
-## 常见失败（务必避开）
+## Common failures (avoid them)
 
-- 数据都对，但标题被图形盖住、被画面边缘截断。对策：按版面分区放置，并运行 `overlap` / `safe_zone` 检查。
-- 放大的元素挡住相邻元素。对策：让邻居让位，或把放大的元素抬离原来那一行。
-- 镜头交接时画面只剩一根孤线。对策：交接过程中保留参照物。
-- 一口气写完所有镜头才第一次渲染，问题到最后集中爆发。对策：严格执行阶段 4 的循环。
-- 用了 CSS transition、`Math.random` 或会自己播放的 `<video>`，导致两次出片不一致。
-- 字幕区放了画面内容。对策：内容放在 `config.caption_y` 以上。
+- The data is all correct, but a title is covered by graphics or cut off at the frame edge. Fix: place content by layout zone and run the `overlap` / `safe_zone` checks.
+- An enlarged element covers its neighbors. Fix: move the neighbors out of the way, or lift the enlarged element out of its row.
+- A scene transition leaves only a lone line on screen. Fix: keep a reference object visible throughout the transition.
+- All scenes are written before the first render, and every problem surfaces at the end. Fix: follow the stage 4 loop strictly.
+- CSS transitions, `Math.random` or a self-playing `<video>` make two renders differ.
+- Picture content placed in the subtitle zone. Fix: keep content above `config.caption_y`.

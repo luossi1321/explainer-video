@@ -1,13 +1,13 @@
-"""用无头 Chromium 逐帧截图，FFmpeg 编码成视频。
+"""Screenshot every frame with headless Chromium and encode the video with FFmpeg.
 
-  python capture.py FILM stills OUT_DIR S01:4.0 S03:8.5 ...   关键帧 + SHEET.png
-  python capture.py FILM sheet  OUT_DIR [S01 S02 ...]          每个镜头 25%/55%/90% 三张 + SHEET.png
+  python capture.py FILM stills OUT_DIR S01:4.0 S03:8.5 ...   keyframes + SHEET.png
+  python capture.py FILM sheet  OUT_DIR [S01 S02 ...]          3 frames per scene at 25%/55%/90% + SHEET.png
   python capture.py FILM video  OUT.mp4 [S01 ...] [--audio A.wav]
-  python capture.py FILM srt    OUT.srt                        只导出字幕文件
+  python capture.py FILM srt    OUT.srt                        export the subtitle file only
 
-FILM 是项目目录，包含 config.json（可选）、timeline.json、overrides.json（可选）和 web/。
-每一帧调用 window.render(T) 后截图；画面只由时间决定，所以任何一帧都能单独重渲。
-配置项见 config.json 与 references/method.md 第 2.1 节。
+FILM is the project directory with config.json (optional), timeline.json, overrides.json (optional) and web/.
+Each frame calls window.render(T) and then takes a screenshot; the picture depends only on time, so any frame can be re-rendered on its own.
+For configuration see config.json and references/method.md section 2.1.
 """
 import json
 import os
@@ -24,15 +24,15 @@ from playwright.sync_api import sync_playwright
 
 DEFAULTS = {
     'width': 1920, 'height': 1080,
-    'fps': 30,                      # 整数，或 "30000/1001"、29.97 这类小数帧率
-    'lang': 'zh-CN',                # 写入 <html lang>，影响字体选择与断行
-    'captions': 'burn',             # burn 烧录进画面；srt 只导出字幕文件；none 不要字幕
-    'caption_y': None,              # 字幕区上沿；None 时按画布高度自动计算
-    'safe': None,                   # 标注安全区 [x0, y0, x1, y1]；None 时按画布自动计算
-    'grain': True,                  # 胶片颗粒
-    'scrim': True,                  # 字幕下方渐暗带
-    'background': 'opaque',         # opaque 或 transparent（需配合支持透明的编码）
-    'output': {                     # 传给 FFmpeg 的视频编码参数
+    'fps': 30,                      # integer, or a fractional rate such as "30000/1001" or 29.97
+    'lang': 'en',                   # written to <html lang>; affects font choice and line breaking
+    'captions': 'burn',             # burn: burned into the picture; srt: subtitle file only; none: no subtitles
+    'caption_y': None,              # top edge of the subtitle zone; None = computed from canvas height
+    'safe': None,                   # label safe area [x0, y0, x1, y1]; None = computed from the canvas
+    'grain': True,                  # film grain
+    'scrim': True,                  # darkening band behind subtitles
+    'background': 'opaque',         # opaque or transparent (needs an encoder that supports alpha)
+    'output': {                     # video encoder settings passed to FFmpeg
         'codec': 'libx264', 'pix_fmt': 'yuv420p', 'crf': 15, 'preset': 'medium', 'extra': [],
     },
 }
@@ -41,7 +41,7 @@ TRANSPARENT_OUTPUT = {'codec': 'prores_ks', 'pix_fmt': 'yuva444p10le', 'crf': No
 
 
 def ffmpeg_bin(name='ffmpeg'):
-    """优先用环境变量 FFMPEG/FFPROBE，其次 PATH，最后 Python 同目录。"""
+    """Prefer the FFMPEG/FFPROBE env vars, then PATH, then the Python binary's directory."""
     env = os.environ.get(name.upper())
     if env:
         return env
@@ -51,11 +51,11 @@ def ffmpeg_bin(name='ffmpeg'):
     local = Path(sys.executable).parent / name
     if local.exists():
         return str(local)
-    raise SystemExit(f'找不到 {name}：请安装 FFmpeg，或设置环境变量 {name.upper()}')
+    raise SystemExit(f'{name} not found: install FFmpeg or set the {name.upper()} environment variable')
 
 
 def fps_fraction(fps):
-    """把 30、29.97、"30000/1001" 统一成 Fraction；29.97 这类近似值按 NTSC 处理。"""
+    """Normalize 30, 29.97 or "30000/1001" to a Fraction; approximations like 29.97 are treated as NTSC."""
     if isinstance(fps, str):
         return Fraction(fps)
     f = Fraction(fps).limit_denominator(1001)
@@ -79,7 +79,7 @@ def resolve_config(raw):
     if cfg['caption_y'] is None:
         cfg['caption_y'] = round(h * (1 - .165)) if cfg['captions'] == 'burn' else h
     if cfg['safe'] is None:
-        # 烧录字幕时，标注不得进入字幕区（会被字幕和渐暗带盖住）
+        # with burned subtitles, labels must stay out of the subtitle zone (subtitles and scrim would cover them)
         bottom = min(round(h * .972), cfg['caption_y'] - 6) if cfg['captions'] == 'burn' else round(h * .972)
         cfg['safe'] = [round(w * .02), round(h * .028), round(w * .98), bottom]
     if cfg['background'] == 'transparent' and 'output' not in raw:
@@ -105,7 +105,7 @@ def load(film):
     (web / 'timeline.js').write_text(
         'window.CONFIG = ' + json.dumps(cfg, ensure_ascii=False) + ';\n'
         'window.TIMELINE = ' + json.dumps(scenes, ensure_ascii=False) + ';\n', encoding='utf-8')
-    # 按 scenes/ 目录自动生成镜头脚本标签（按文件名排序）
+    # generate scene script tags from the scenes/ directory (sorted by file name)
     html = (web / 'index.html').read_text(encoding='utf-8')
     tags = '\n'.join(f'<script src="scenes/{p.name}"></script>' for p in sorted((web / 'scenes').glob('*.js')))
     html = re.sub(r'(<!-- SCENES:BEGIN[^>]*-->)(.*?)(<!-- SCENES:END -->)',
@@ -119,7 +119,7 @@ def frame_count(s, cfg):
 
 
 class Film:
-    """打开页面的上下文；frame(T) 返回该时刻的 PNG 字节。"""
+    """Context holding the open page; frame(T) returns the PNG bytes for that moment."""
 
     def __init__(self, film, cfg):
         self.film, self.cfg = film, cfg
@@ -128,7 +128,7 @@ class Film:
         self.pw = sync_playwright().start()
         args = ['--force-color-profile=srgb', '--hide-scrollbars']
         if os.environ.get('FILM_NO_SANDBOX'):
-            args.append('--no-sandbox')          # 只在受限沙箱中使用，且只加载本地文件
+            args.append('--no-sandbox')          # only inside restricted sandboxes, and only local files are loaded
         try:
             self.browser = self.pw.chromium.launch(channel='chrome', headless=True, args=args)
         except Exception:
@@ -147,12 +147,12 @@ class Film:
         self.check()
         return self
 
-    def check(self, where='加载'):
+    def check(self, where='load'):
         if self.errors:
-            raise RuntimeError(f'页面报错（{where}）：{self.errors[0]}')
+            raise RuntimeError(f'page error ({where}): {self.errors[0]}')
 
     def frame(self, T):
-        # 渲染后等待本帧用到的图片解码完成，外部素材才不会缺帧
+        # after rendering, wait for this frame's images to decode so external assets never drop out
         self.page.evaluate("""async (T) => {
             render(T);
             const pending = [...document.images].filter(i => !i.complete);
@@ -212,7 +212,7 @@ def stamp(t):
 
 
 def write_srt(scenes, out, ids=None):
-    """按全片时间导出 SRT（只含选中的镜头时，时间按拼接后的位置重排）。"""
+    """Export SRT on the film timeline (with a scene subset, times follow the concatenated order)."""
     lines, n, offset = [], 0, 0.0
     for s in scenes:
         if ids and s['id'] not in ids:
@@ -250,7 +250,7 @@ def video(film, out, ids, audio=None):
         designed = set(f.page.evaluate('SCENE_IDS()'))
         missing = [s['id'] for s in scenes if s['id'] not in designed]
         if missing and not ids:
-            print('提示：以下镜头尚未实现，画面将只有背景和字幕：', ' '.join(missing), flush=True)
+            print('Note: these scenes are not implemented yet and will show only background and subtitles:', ' '.join(missing), flush=True)
         chosen = [s for s in scenes if not ids or s['id'] in ids]
         cmd = [ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-c:v', 'png',
                '-framerate', cfg['fps_str'], '-i', 'pipe:0']
@@ -270,14 +270,14 @@ def video(film, out, ids, audio=None):
             for s in chosen:
                 for i in range(frame_count(s, cfg)):
                     proc.stdin.write(f.frame(s['start'] + i / fps))
-                print(s['id'], '完成', round(time.perf_counter() - began, 1), 's', flush=True)
+                print(s['id'], 'done', round(time.perf_counter() - began, 1), 's', flush=True)
         finally:
             proc.stdin.close()
         if proc.wait():
-            raise RuntimeError('FFmpeg 编码失败')
+            raise RuntimeError('FFmpeg encoding failed')
     partial.replace(out)
     if cfg['captions'] != 'none':
-        print('字幕', write_srt(scenes, out.with_suffix('.srt'), ids))
+        print('subtitles', write_srt(scenes, out.with_suffix('.srt'), ids))
     print('DONE', out)
 
 

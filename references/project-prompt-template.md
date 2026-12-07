@@ -1,68 +1,68 @@
-# 项目规格模板（project spec）
+# Project spec template
 
-规格写在 `film/SPEC.md`，是执行阶段的唯一依据。先写规格、给用户过目，再动手写代码。
-示例见 `example-light-to-raw.md`（一支 127 秒的相机成像科普片）。
-`{{…}}` 处为待填内容；没有的项写“无”，不要删除整节。
+The spec lives in `film/SPEC.md` and is the single source of truth during production. Write the spec and have the user review it before writing code.
+See `example-light-to-raw.md` for an example (a 127-second camera-imaging explainer).
+`{{…}}` marks content to fill in. Write "none" for items that do not apply; do not delete whole sections.
 
 ---
 
-## 0. 任务与交付
-- **主题**：{{一句话讲清这支视频解释什么}}
-- **观众**：{{面向谁}}
-- **规格**：{{宽}}×{{高}}，{{fps}}fps，约 {{时长}} 秒；语言 {{lang}}；字幕 {{burn/srt/none}}；{{有/无}}旁白、{{有/无}}配乐
-- **输出**：{{H.264 mp4 / webm / 透明背景 ProRes 等}}
-- **风格方向**：{{一两句话描述气质与参考，例如“浅色、手绘感、线性动效”或“深色、发光、弹簧入场”}}
-- **叙事结构**：{{例如：跟随一个主角对象走完全程 / 问题→拆解→结论 / 数据逐层揭示}}
-- **交付物**：`out/{{name}}.mp4`、`out/stills/SHEET.png`、`out/CONTACT_SHEET.png`、`out/verification.json`（`passed: true`）
-- **边界说明**：{{例如：数值为教学示例，不代表真实器件}}
+## 0. Task and deliverables
+- **Topic**: {{one sentence on what this video explains}}
+- **Audience**: {{who it is for}}
+- **Format**: {{width}}×{{height}}, {{fps}} fps, about {{duration}} s; language {{lang}}; subtitles {{burn/srt/none}}; {{with/without}} narration, {{with/without}} music
+- **Output**: {{H.264 mp4 / webm / transparent-background ProRes, etc.}}
+- **Style direction**: {{one or two sentences on mood and references, such as "light, hand-drawn feel, linear motion" or "dark, glowing, spring entrances"}}
+- **Narrative structure**: {{for example: follow one protagonist object through the whole process / problem → breakdown → conclusion / reveal the data layer by layer}}
+- **Deliverables**: `out/{{name}}.mp4`, `out/stills/SHEET.png`, `out/CONTACT_SHEET.png`, `out/verification.json` (`passed: true`)
+- **Limits**: {{for example: values are teaching examples and do not represent a real device}}
 
-## 1. 读取范围（复现或外包时使用）
-只允许读取 {{允许的文件}}；禁止查找或参考 {{禁止的位置}}。规格有缺失时自行决定，并在汇报中列出。
+## 1. Read scope (for reproduction or outsourcing)
+Only {{allowed files}} may be read; do not search or consult {{forbidden locations}}. Where the spec is incomplete, decide yourself and list those decisions in the report.
 
-## 3. 设计规范
-### 3.1 颜色
-| 变量 | 值 | 代表的概念（全片固定） |
+## 3. Design system
+### 3.1 Color
+| Variable | Value | Concept it represents (fixed for the whole film) |
 |---|---|---|
-| `--bg` | {{}} | 底色 |
+| `--bg` | {{}} | background |
 | {{}} | {{}} | {{}} |
 
-### 3.2 字体与字号
-字体：{{按语言选择}}；字号档位：{{沿用默认或写明}}；颗粒/暗角/渐暗带：{{开/关}}
+### 3.2 Fonts and sizes
+Fonts: {{chosen for the language}}; type scale: {{default or specified}}; grain / vignette / scrim: {{on/off}}
 
-### 3.3 素材清单
-| 文件 | 来源 | 许可 | 用在哪些镜头 |
+### 3.3 Asset list
+| File | Source | License | Used in scenes |
 |---|---|---|---|
 | {{web/assets/…}} | {{}} | {{}} | {{}} |
 
-## 5. 时间轴
-| 镜头 | 主题 | start | duration | frames |
+## 5. Timeline
+| Scene | Topic | start | duration | frames |
 |---|---|---|---|---|
 | S01 | {{}} | 0.000 | {{}} | {{}} |
 
-| 字幕 id | 起 | 止 | 字幕 |
+| Subtitle id | Start | End | Subtitle |
 |---|---|---|---|
 | S01_01 | {{}} | {{}} | {{}} |
 
-## 6. 共享数据与镜头
-### 6.1 共享数据（`shared.js`）
-{{跨镜头共用的对象、生成方法、种子，以及固定的关键值，例如主角码值 128}}
+## 6. Shared data and scenes
+### 6.1 Shared data (`shared.js`)
+{{objects shared across scenes, how they are generated, seeds, and fixed key values, such as the protagonist code value 128}}
 
-### 6.2 镜头规格（每个镜头一节）
+### 6.2 Scene specs (one section per scene)
 
-#### S01 {{标题}}（{{时长}} 秒）
-- **版面分区**：{{区域名: x0–x1, y0–y1；……}}
-- **画面与动作**：{{第几秒发生什么，用什么缓动}}
-- **关键常量**：{{坐标、尺寸、时间点}}
-- **必须出现的说明文字**：{{逐字列出；需要在特定时刻检查的，标注时刻}}
-- **主要图形（`data-obj`）**：{{参加遮挡检查的对象}}
-- **`state(t)` 字段**：{{}}
-- **衔接**：上一镜头末帧是 {{}}，本镜头首帧是 {{}}；本镜头末帧是 {{}}，交给下一镜头的是 {{}}
+#### S01 {{title}} ({{duration}} s)
+- **Layout zones**: {{zone name: x0–x1, y0–y1; …}}
+- **Picture and action**: {{what happens at which second, with which easing}}
+- **Key constants**: {{coordinates, sizes, times}}
+- **Required text**: {{list verbatim; for text checked at a specific time, give the time}}
+- **Key shapes (`data-obj`)**: {{objects that take part in the overlap check}}
+- **`state(t)` fields**: {{}}
+- **Transitions**: the previous scene ends on {{}}, this scene opens on {{}}; this scene ends on {{}}, handing {{}} to the next scene
 
-## 8. 项目断言（`project_checks.py`）
-| 名称 | 断言 |
+## 8. Project assertions (`project_checks.py`)
+| Name | Assertion |
 |---|---|
-| {{s06_charge_conserved}} | {{每一时刻 count == 18}} |
+| {{s06_charge_conserved}} | {{count == 18 at every moment}} |
 
-## 9. 实现顺序与汇报
-- **实现顺序**：{{先做最难、约束最多的镜头}}
-- **汇报内容**：`verification.json` 全文、关键帧拼图路径、偏离规格的决定，以及尚未实现的部分。
+## 9. Implementation order and report
+- **Implementation order**: {{start with the hardest, most constrained scene}}
+- **Report**: the full `verification.json`, the keyframe sheet path, decisions that deviate from the spec, and anything not yet implemented.

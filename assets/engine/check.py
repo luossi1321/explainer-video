@@ -1,20 +1,20 @@
-"""成片验收：python check.py FILM VIDEO.mp4 [--quick]
+"""Final verification: python check.py FILM VIDEO.mp4 [--quick]
 
-通用检查（与项目无关）：
-  format       分辨率、帧率（支持小数帧率）、帧数、时长与时间轴一致
-  subtitles    captions 为 burn/srt 时，视频旁有对应的 .srt 字幕文件
-  decode       完整解码无错误
-  black        无黑场
-  audio        有音轨时，音画长度一致
-  pageerror    渲染与检查过程中页面无报错
-  determinism  同一时刻渲染两次，PNG 字节相同
-  labels       project_checks.REQUIRED_LABELS 中的文字在指定时刻都能找到
-  overlap      标注与标注、标注与主要图形（data-obj）互不遮挡（每 0.2 秒抽查）
-  safe_zone    标注不超出 config.safe 安全区
-  project.*    project_checks.run(page) 返回的项目断言
-另外输出 CONTACT_SHEET.png（每个镜头中点一帧）。
-结果写入视频旁边的 verification.json；任一项失败，退出码为 1。
---quick 跳过视频相关检查，只做页面检查（写镜头时随时可跑）。
+Generic checks (project-independent):
+  format       resolution, frame rate (fractional supported), frame count and duration match the timeline
+  subtitles    when captions is burn/srt, a matching .srt file sits next to the video
+  decode       full decode without errors
+  black        no black segments
+  audio        when there is an audio track, audio and video lengths match
+  pageerror    no page errors during rendering and checking
+  determinism  rendering the same moment twice gives identical PNG bytes
+  labels       every text in project_checks.REQUIRED_LABELS is found at its given time
+  overlap      labels do not overlap each other or key shapes (data-obj); sampled every 0.2 s
+  safe_zone    labels stay inside the config.safe area
+  project.*    project assertions returned by project_checks.run(page)
+Also writes CONTACT_SHEET.png (one frame from the middle of each scene).
+Results go to verification.json next to the video; any failure gives exit code 1.
+--quick skips the video checks and runs only the page checks (run it any time while writing scenes).
 """
 import importlib.util
 import io
@@ -57,7 +57,7 @@ def video_checks(video, cfg, scenes, checks, details):
     checks['decode'] = not dec.stderr.strip()
     if dec.stderr.strip():
         details['decode'] = dec.stderr.strip()[:500]
-    if cfg['background'] != 'transparent':          # 透明背景的素材视频本来就是“黑”的，不做黑场检查
+    if cfg['background'] != 'transparent':          # a transparent-background clip is "black" by design, so skip the black check
         black = run(ffmpeg_bin(), '-i', str(video), '-vf', 'blackdetect=d=0.25:pix_th=0.02', '-an',
                     '-f', 'null', '-').stderr
         spans = re.findall(r'black_start:([\d.]+) black_end:([\d.]+)', black)
@@ -78,7 +78,7 @@ def page_checks(film, cfg, scenes, checks, details):
     by = {s['id']: s for s in scenes}
     with Film(film, cfg) as f:
         page = f.page
-        # 确定性：每个镜头取一个时刻，渲染两次比对
+        # determinism: render one moment per scene twice and compare
         bad = []
         for s in scenes[:: max(1, len(scenes) // 3)][:3]:
             T = s['start'] + s['duration'] * .55
@@ -87,7 +87,7 @@ def page_checks(film, cfg, scenes, checks, details):
         checks['determinism'] = not bad
         if bad:
             details['determinism'] = bad
-        # 必需标注
+        # required labels
         missing = []
         for sid, t, text in getattr(pc, 'REQUIRED_LABELS', []):
             page.evaluate(f"render({by[sid]['start'] + t:.6f})")
@@ -97,7 +97,7 @@ def page_checks(film, cfg, scenes, checks, details):
         checks['labels'] = not missing
         if missing:
             details['labels'] = missing
-        # 遮挡与安全区：每 0.2 秒抽查
+        # overlap and safe zone: sampled every 0.2 s
         overlaps, outside = [], []
         for s in scenes:
             n = max(1, int(s['duration'] / .2))
@@ -114,7 +114,7 @@ def page_checks(film, cfg, scenes, checks, details):
             details['overlap'] = overlaps[:40]
         if outside:
             details['safe_zone'] = outside[:40]
-        # 项目断言
+        # project assertions
         if pc and hasattr(pc, 'run'):
             for k, ok in pc.run(page, by).items():
                 checks['project.' + k] = bool(ok)

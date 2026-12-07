@@ -1,65 +1,65 @@
-# 旁白、配乐与混音（可选阶段）
+# Narration, music and mixing (optional stage)
 
-画面与声音分开制作，最后只替换音轨，不重渲画面。以下是已验证过的做法；具体工具可以替换，原则不变。
+Picture and sound are produced separately. At the end only the audio track is replaced; the picture is not re-rendered. The approach below has been validated. The specific tools can be swapped, but the principles stay the same.
 
-## 1. 旁白
+## 1. Narration
 
-**选声音**
-- 先用 3–5 个候选声音读同一段样句，交给用户选。
-- 选定后，以选中的样本作为参考，逐句克隆生成，保证全片音色一致。
-- 已验证的本地方案：Qwen3-TTS 1.7B，Apache-2.0，经 `mlx-audio` 在 Apple Silicon 上运行；模型约 11GB，缓存在 `~/.cache/huggingface`。其他平台可换用任何许可允许的 TTS，下面的适配和核对方法不变。
-- 不要使用许可限制个人用途的系统声音（如 macOS 自带声音）做公开发布。
+**Choosing a voice**
+- Have 3–5 candidate voices read the same sample sentence, and let the user choose.
+- Once chosen, use the selected sample as the reference and clone-generate each line, so the whole film has a consistent voice.
+- Validated local setup: Qwen3-TTS 1.7B, Apache-2.0, run on Apple Silicon through `mlx-audio`. The model is about 11 GB and is cached in `~/.cache/huggingface`. On other platforms, any TTS whose license allows the use works; the fitting and verification steps below stay the same.
+- Do not use system voices whose license is limited to personal use (such as the voices bundled with macOS) for public releases.
 
-**读法修正**
-- 字母缩写要提供“读法文本”，例如 `RAW` 读作 `R A W`。字幕保留原文。
-- 漏字或读错的句子换一个随机种子重新生成。
+**Pronunciation fixes**
+- Provide a "spoken text" for acronyms, for example `RAW` read as `R A W`. The subtitles keep the original text.
+- For lines with dropped or misread words, regenerate with a different random seed.
 
-**时长适配**（每句都从时间轴上的起点开始）
+**Fitting the duration** (each line starts at its timeline start)
 
 ```
-slot = local_end - local_start                 # 原定时长
-room = 下一句起点 - 本句起点 - 0.12            # 可用空间，到下一句前留 0.12 秒
-have = 生成音频的时长
-若 have <= slot：tempo = max(have/slot, 0.88)  # 最多放慢 12%，其余留作停顿
-否则：            tempo = max(1, have/room)     # 先占用空隙，不够才加速
-用 ffmpeg atempo=tempo 调速，再切掉首尾静音
+slot = local_end - local_start                 # planned duration
+room = next_line_start - this_line_start - 0.12  # available space, leaving 0.12 s before the next line
+have = duration of the generated audio
+if have <= slot: tempo = max(have/slot, 0.88)  # slow down at most 12%; the rest becomes a pause
+else:            tempo = max(1, have/room)     # use the gap first; speed up only if that is not enough
+change speed with ffmpeg atempo=tempo, then trim leading and trailing silence
 ```
 
-报告每句的 `tempo`，加速超过 12% 的句子要列出来。
+Report each line's `tempo`, and list any line sped up by more than 12%.
 
-**缓存**：逐句结果存在 `takes/<句子id>.f32`。MLX 等生成器即使固定种子也不完全可复现，已验证的 take 就是正式素材，不要随意删除。
+**Cache**: store each line's result in `takes/<line id>.f32`. Generators such as MLX are not fully reproducible even with a fixed seed, so a verified take is production material. Do not delete takes casually.
 
-**听写核对**：用 Whisper 把旁白听写回文字，与原文逐句比对，计算错误率。同音字不算错，但漏读、错读必须修正。
+**Transcription check**: transcribe the narration back to text with Whisper, compare it with the script line by line, and compute the error rate. Homophones do not count as errors, but dropped or misread words must be fixed.
 
-**无旁白的视频**：按阅读速度估算字幕时长（中文约每秒 4–5 字，英文约每秒 2.5–3 个词），加 0.4 秒左右的句间停顿。
+**Videos without narration**: estimate subtitle durations from reading speed (about 2.5–3 words per second in English, about 4–5 characters per second in Chinese), plus a pause of about 0.4 s between lines.
 
-## 2. 配乐与音效
+## 2. Music and sound effects
 
-音乐风格由题材决定：可以是氛围铺底、节奏型电子、钢琴、无配乐等。下面是用代码合成时的一种已验证做法，代码合成的好处是没有版权问题；如果使用外部音乐，必须是许可明确的素材，并在规格的素材清单中注明。
+The topic decides the music style: ambient bed, rhythmic electronic, piano, no music at all, and so on. Below is one validated way to synthesize it in code. Code synthesis has the advantage of no copyright issues. External music must have a clear license and be listed in the spec's asset list.
 
-**铺底（示例做法）**
-- 例如选一个调，每个镜头切换处换一个和弦，让音乐跟着叙事推进。
-- 用多个正弦或锯齿波加低通滤波，做成慢起慢落的 pad。
+**Bed (example approach)**
+- For example, pick a key and change chords at each scene boundary so the music follows the story.
+- Combine several sine or sawtooth waves with a low-pass filter to make a pad with slow attack and release.
 
-**音效**
-- 类型：bell、blip、click、whoosh、shimmer。
-- 时刻对准镜头脚本中的动画常量，例如“TX 打开 2.6 秒”。
-- **改了动画时刻，要同步修改音效时间表。**
+**Sound effects**
+- Types: bell, blip, click, whoosh, shimmer.
+- Time them to the animation constants in the scene scripts, for example "TX opens at 2.6 s".
+- **When you change an animation time, update the sound-effect schedule too.**
 
-**旁白压低配乐**（参数为默认值，可按听感调整）
-- 以 10 毫秒为单位计算旁白的 RMS，超过阈值即视为在说话。
-- 说话时配乐增益降低约 11 dB：约 80 毫秒压下，约 600 毫秒恢复。
-- 音效最响处比旁白低 9 dB 以上。
+**Ducking music under narration** (default parameters; adjust by ear)
+- Compute the narration's RMS in 10 ms windows; above a threshold counts as speech.
+- During speech, lower the music gain by about 11 dB: about 80 ms to duck, about 600 ms to recover.
+- Sound-effect peaks stay at least 9 dB below the narration.
 
-**响度**：默认用 `loudnorm=I=-16:TP=-1.5` 统一到 -16 LUFS（网络平台常用）。按发布平台的要求调整，例如广播常用 -23 LUFS。
+**Loudness**: by default, normalize to -16 LUFS with `loudnorm=I=-16:TP=-1.5` (common for online platforms). Adjust for the target platform; broadcast commonly uses -23 LUFS.
 
-**混音后复查**：再做一次听写，错误率不能比混音前高。
+**Re-check after mixing**: transcribe again; the error rate must not be higher than before mixing.
 
-## 3. 合成
+## 3. Muxing
 
 ```sh
-# 画面不变，只替换音轨
-ffmpeg -i 画面.mp4 -i mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest 成片.mp4
+# keep the picture, replace only the audio track
+ffmpeg -i picture.mp4 -i mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest final.mp4
 ```
 
-也可以在出片时直接带上音轨：`capture.py FILM video OUT.mp4 --audio mix.wav`。音轨的时间轴要与 `timeline.json` 一致。
+You can also include the audio track at render time: `capture.py FILM video OUT.mp4 --audio mix.wav`. The audio must follow the same timeline as `timeline.json`.

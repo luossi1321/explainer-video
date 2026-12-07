@@ -1,5 +1,5 @@
-// 场景注册与逐帧入口 window.render(T)（T 为全片秒数）。
-// 另外暴露 STATE / LABELS / OBJECTS / OVERLAPS，供 check.py 做数值与版面检查。
+// Scene registry and the per-frame entry point window.render(T) (T = seconds on the film timeline).
+// Also exposes STATE / LABELS / OBJECTS / OVERLAPS for the numeric and layout checks in check.py.
 'use strict';
 
 const SCENES = {};
@@ -12,7 +12,7 @@ function scene(id, def) { SCENES[id] = def; }   // def = { build(root, s) → ct
   const grain = document.getElementById('grain');
   const timeline = window.TIMELINE;
   const cfg = window.CONFIG || {};
-  const burn = (cfg.captions || 'burn') === 'burn';   // srt / none 时不在画面上显示字幕
+  const burn = (cfg.captions || 'burn') === 'burn';   // with srt / none, no subtitles are drawn on screen
   const useScrim = burn && cfg.scrim !== false;
   const useGrain = cfg.grain !== false;
   const built = {};
@@ -20,7 +20,7 @@ function scene(id, def) { SCENES[id] = def; }   // def = { build(root, s) → ct
   if (!useScrim) scrim.style.display = 'none';
   if (!useGrain) grain.style.display = 'none';
 
-  // 静态胶片颗粒：固定种子生成一次，每帧只按帧号平移
+  // static film grain: generated once from a fixed seed, shifted by frame number each frame
   if (useGrain) (function makeGrain() {
     const c = document.createElement('canvas');
     c.width = c.height = 256;
@@ -62,7 +62,7 @@ function scene(id, def) { SCENES[id] = def; }   // def = { build(root, s) → ct
       const [text, k] = captionAt(s, t);
       caption.textContent = text || '';
       caption.style.opacity = k;
-      // 渐暗带只随字幕出现；cfg.scrim_idle 为无字幕时的底色强度（默认 0）
+      // the scrim appears only with subtitles; cfg.scrim_idle sets its strength without subtitles (default 0)
       if (useScrim) scrim.style.opacity = (cfg.scrim_idle || 0) + (1 - (cfg.scrim_idle || 0)) * k;
     }
     if (useGrain) {
@@ -75,7 +75,7 @@ function scene(id, def) { SCENES[id] = def; }   // def = { build(root, s) → ct
   window.SCENE_IDS = () => Object.keys(SCENES);
   window.STATE = (id, t) => (SCENES[id] && SCENES[id].state) ? SCENES[id].state(t) : null;
 
-  // 有效透明度 = 自身及全部祖先透明度之积；display:none 或 visibility:hidden 视为不可见
+  // effective opacity = product of own and all ancestor opacities; display:none or visibility:hidden counts as invisible
   function effective(e) {
     let op = 1;
     for (let n = e; n && n.nodeType === 1; n = n.parentNode) {
@@ -101,8 +101,8 @@ function scene(id, def) { SCENES[id] = def; }   // def = { build(root, s) → ct
   window.LABELS = () => plain(collect('[data-label]', 'label'));
   window.OBJECTS = () => plain(collect('[data-obj]', 'obj'));
 
-  // 版面冲突：标注与标注、标注与主要图形对象之间的遮挡。
-  // 互为祖先/后代（如卡片里的文字）或任一方带 data-allow-overlap 的不算。
+  // Layout conflicts: labels overlapping other labels or key shape objects.
+  // Ancestor/descendant pairs (such as text inside a card) or either side carrying data-allow-overlap do not count.
   window.OVERLAPS = (minOp = .3, captionY = 1e9, minArea = 4) => {
     const labels = collect('[data-label]', 'label').filter(x => x.op > minOp && x.box.y < captionY);
     const objs = collect('[data-obj]', 'obj').filter(x => x.op > minOp);
@@ -125,7 +125,7 @@ function scene(id, def) { SCENES[id] = def; }   // def = { build(root, s) → ct
     return found;
   };
 
-  // 安全区：标注不得超出 [x0, y0, x1, y1]
+  // safe area: labels must stay inside [x0, y0, x1, y1]
   window.OUT_OF_SAFE = (safe) => collect('[data-label]', 'label')
     .filter(x => x.op > .3 && (x.box.x < safe[0] || x.box.y < safe[1] ||
       x.box.x + x.box.w > safe[2] || x.box.y + x.box.h > safe[3]))
